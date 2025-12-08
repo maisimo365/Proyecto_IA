@@ -1,4 +1,4 @@
-supabase
+mysql-connector-python
 python-dotenv
 imap-tools
 scikit-learn

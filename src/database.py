@@ -3,11 +3,9 @@ import mysql.connector
 import pandas as pd
 from dotenv import load_dotenv
 
-# Cargar variables de entorno
 load_dotenv()
 
 def get_connection():
-    """Crea una conexión a la base de datos MySQL"""
     return mysql.connector.connect(
         host=os.getenv("DB_HOST"),
         port=int(os.getenv("DB_PORT", 3306)),
@@ -17,10 +15,6 @@ def get_connection():
     )
 
 def guardar_correo(datos_dict):
-    """
-    Guarda un correo nuevo en MySQL.
-    Usa 'INSERT IGNORE' para evitar duplicados si el uid_imap ya existe.
-    """
     conn = None
     try:
         conn = get_connection()
@@ -37,7 +31,7 @@ def guardar_correo(datos_dict):
             datos_dict['asunto'],
             datos_dict['cuerpo'],
             datos_dict['fecha_recepcion'],
-            False # procesado
+            False
         )
         
         cursor.execute(sql, valores)
@@ -52,13 +46,9 @@ def guardar_correo(datos_dict):
             conn.close()
 
 def obtener_correos():
-    """
-    Obtiene los últimos 50 correos para el Dashboard.
-    """
     conn = None
     try:
         conn = get_connection()
-        # Usamos pandas read_sql para facilitar la conversión a DataFrame
         query = "SELECT * FROM correos ORDER BY fecha_recepcion DESC LIMIT 50"
         df = pd.read_sql(query, conn)
         return df
@@ -70,18 +60,12 @@ def obtener_correos():
             conn.close()
 
 def obtener_dataset_entrenamiento():
-    """
-    Descarga los datos etiquetados para entrenar el modelo.
-    """
     conn = None
     try:
         conn = get_connection()
-        # Intentamos leer de la tabla de entrenamiento
-        # Nota: Si no has creado esta tabla en MySQL, saltará al bloque except
         query = "SELECT * FROM dataset_entrenamiento"
         df = pd.read_sql(query, conn)
         
-        # COLD START: Si está vacía, devolvemos datos falsos
         if df.empty or len(df) < 5:
             raise ValueError("Dataset vacío")
             
@@ -104,9 +88,6 @@ def obtener_dataset_entrenamiento():
             conn.close()
 
 def actualizar_prediccion(id_correo, es_spam, probabilidad):
-    """
-    Actualiza el resultado de la IA en la base de datos MySQL.
-    """
     conn = None
     try:
         conn = get_connection()
@@ -121,6 +102,41 @@ def actualizar_prediccion(id_correo, es_spam, probabilidad):
         conn.commit()
     except Exception as e:
         print(f"Error actualizando predicción ID {id_correo}: {e}")
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+def eliminar_correo(id_correo):
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        sql = "DELETE FROM correos WHERE id = %s"
+        cursor.execute(sql, (int(id_correo),))
+        conn.commit()
+        return True
+    except Exception as e:
+        print(f"❌ Error eliminando correo ID {id_correo}: {e}")
+        return False
+    finally:
+        if conn and conn.is_connected():
+            cursor.close()
+            conn.close()
+
+def eliminar_spam_detectado():
+    conn = None
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        sql = "DELETE FROM correos WHERE es_spam_prediccion = 1"
+        cursor.execute(sql)
+        conn.commit()
+        eliminados = cursor.rowcount
+        return eliminados
+    except Exception as e:
+        print(f"❌ Error eliminando spam masivo: {e}")
+        return 0
     finally:
         if conn and conn.is_connected():
             cursor.close()

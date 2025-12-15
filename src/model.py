@@ -13,7 +13,6 @@ class SpamDetector:
         self.entrenado = False
 
     def entrenar(self):
-        """Entrena el modelo con los datos de Supabase"""
         df = obtener_dataset_entrenamiento()
         X = df['texto_limpio']
         y = df['es_spam']
@@ -22,7 +21,6 @@ class SpamDetector:
         return len(df)
 
     def predecir(self, texto_crudo):
-        """Retorna (1/0, probabilidad)"""
         if not self.entrenado:
             self.entrenar()
             
